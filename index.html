@@ -127,6 +127,8 @@
   .btn::after{content:"👈"}   /* hand only, so it never overflows */
   .follow{margin-top:20px}
 }
+  .doc .page{display:block; overflow-y:auto; transform:none}
+.doc canvas{display:block; width:100%; height:auto; border-bottom:1px solid var(--line)}
 </style>
   <!-- Meta Pixel Code -->
 <script>
@@ -160,11 +162,10 @@ src="https://www.facebook.com/tr?id=2946080545779181&ev=PageView&noscript=1"
   </section>
 
   <aside class="doc" aria-label="PDF preview">
-    <div class="page">
-      <!-- Put a PNG of the first page of your PDF at assets/preview.png -->
-      <img src="preview.png" alt="Preview of the PDF" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'Add your PDF preview at assets/preview.png'}))">
-    </div>
-  </aside>
+  <div class="page" id="pdfView" tabindex="0">
+    <div class="ph">Loading preview…</div>
+  </div>
+</aside>
 </main>
 
 <script>
@@ -172,6 +173,38 @@ src="https://www.facebook.com/tr?id=2946080545779181&ev=PageView&noscript=1"
   document.getElementById("dl").addEventListener("click", function(){
     try { if (window.gtag) gtag("event", "pdf_download"); } catch (_) {}
   });
+</script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(async function(){
+  const view = document.getElementById("pdfView");
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const pdf = await pdfjsLib.getDocument({
+      url: "guide.pdf",
+      isEvalSupported: false   // security setting for this version
+    }).promise;
+
+    const width = view.clientWidth * Math.min(window.devicePixelRatio || 1, 2);
+    view.innerHTML = "";
+
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const scale = width / page.getViewport({scale: 1}).width;
+      const viewport = page.getViewport({scale});
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      view.appendChild(canvas);
+      await page.render({canvasContext: canvas.getContext("2d"), viewport}).promise;
+    }
+  } catch (e) {
+    view.innerHTML = '<div class="ph">Preview unavailable. Use the download button.</div>';
+    console.error(e);
+  }
+})();
 </script>
 </body>
 </html>
